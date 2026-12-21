@@ -1,0 +1,9 @@
+.venv/
+raw*/
+*.parquet
+*.log
+__pycache__/
+detail_*.json
+test/
+grader_*.json
+fb_*.txt

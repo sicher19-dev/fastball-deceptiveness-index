@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fastball Deceptiveness Index | No Brand Baseball Analytics</title>
+<meta name="description" content="Which four-seam fastballs play above their raw stuff? No Brand Stuff+ adjusted for approach angle and ride relative to arm angle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080B10; --panel:#111823; --panel2:#0D131C; --line:#1E2836; --line2:#2A3646;
+  --ink:#E8EEF6; --dim:#8D9AAB; --faint:#5C6979;
+  --gold:#E3B341; --gold2:#F4CF6B;
+  --hot:#E5484D; --cold:#3B8EEA;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px 80px}
+a{color:var(--gold)}
+.mono{font-family:'IBM Plex Mono',monospace}
+
+/* hero */
+.hero{position:relative;border-bottom:1px solid var(--line);overflow:hidden;
+  background:radial-gradient(900px 380px at 85% -10%,rgba(227,179,65,.13),transparent 70%),var(--bg)}
+.hero .wrap{padding-top:22px;padding-bottom:34px}
+.brand{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+.brand b{color:var(--gold);font-weight:600}
+h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(30px,6.4vw,64px);line-height:.98;
+  margin:26px 0 14px;letter-spacing:-.03em;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--gold)}
+.lede{color:var(--dim);font-size:16px;max-width:64ch;line-height:1.55;margin:0}
+.lede b{color:var(--ink);font-weight:600}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.btn{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13px;padding:10px 18px;border-radius:999px;
+  text-decoration:none;border:1px solid var(--line2);color:var(--ink);background:transparent;cursor:pointer}
+.btn.pri{background:var(--gold);color:#14100A;border-color:var(--gold)}
+.btn:hover{border-color:var(--gold)}
+.seasonbar{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;padding-top:14px;border-top:1px solid var(--line)}
+.sbit{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim);letter-spacing:.04em}
+.sbit b{color:var(--ink);font-weight:600}
+
+section{margin-top:54px}
+h2{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(20px,3vw,27px);letter-spacing:-.02em;margin:0 0 6px}
+.sdesc{color:var(--dim);max-width:72ch;margin:0 0 18px}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+
+/* formula */
+.formula{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px 20px;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(15px,2.6vw,24px);letter-spacing:-.01em;
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:center;text-align:center}
+.formula .op{color:var(--faint);font-weight:400}
+.formula .w{color:var(--gold)}
+.inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.inp{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px}
+.inp h3{font-family:'Space Grotesk',sans-serif;font-size:16px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+.inp h3 span{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--gold);font-weight:600}
+.inp p{margin:0;color:var(--dim);font-size:13px}
+.inp .st{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--faint)}
+.inp .st b{color:var(--gold);font-size:13px}
+
+/* correlation bars */
+.cor{border-top:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:190px 1fr 150px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.crow .lab{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px}
+.crow .lab small{display:block;font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:10px;color:var(--faint);margin-top:2px}
+.track{position:relative;height:26px;background:var(--panel2);border-radius:3px}
+.track .zero{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--faint)}
+.track .fill{position:absolute;top:4px;height:18px;background:var(--gold);border-radius:2px}
+.track .ci{position:absolute;top:12px;height:2px;background:#fff;opacity:.55}
+.track .alt{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--cold)}
+.crow .val{text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;letter-spacing:-.01em}
+.crow .val small{display:block;font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:10px;color:var(--cold)}
+.chead{display:grid;grid-template-columns:190px 1fr 150px;gap:16px;padding:0 0 8px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+.chead .ax{display:flex;justify-content:space-between}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--dim);margin-top:12px}
+.key i{display:inline-block;vertical-align:middle;margin-right:6px}
+
+/* controls */
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:7px 12px;
+  border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--dim);cursor:pointer;transition:.15s}
+.chip:hover{border-color:var(--faint);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--gold);color:#14100A;border-color:var(--gold);font-weight:600}
+.chip:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible,th:focus-visible,tr:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+input[type=search],select{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;
+  padding:9px 11px;font:inherit;font-size:13px}
+input[type=search]{flex:1;min-width:180px}
+label.fl{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);display:block;margin-bottom:5px}
+
+/* table */
+.tw{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);
+  text-align:right;padding:12px 10px;font-weight:500;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+th:hover{color:var(--ink)} th.on{color:var(--gold)}
+th.l,td.l{text-align:left}
+td{padding:10px;text-align:right;border-top:1px solid var(--line);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+td.nm{font-family:Inter,sans-serif;font-weight:600}
+td.nm small{font-family:'IBM Plex Mono',monospace;font-weight:400;color:var(--faint);font-size:10.5px;margin-left:7px}
+td.rk{color:var(--faint);width:36px}
+td.fdi{font-weight:600;color:#fff}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:rgba(255,255,255,.025)} tbody tr:hover td.fdi{filter:brightness(1.15)}
+tbody tr.sel td.nm{color:var(--gold)}
+.up{color:#4CC38A} .dn{color:#FF7A7F}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim)}
+.pager button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 11px;cursor:pointer;font:inherit}
+.pager button:disabled{opacity:.3;cursor:default}
+
+/* profile */
+.prof{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:12px;overflow:hidden}
+.phead{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line)}
+.pname{font-family:'Space Grotesk',sans-serif;font-size:clamp(22px,3.6vw,32px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.pmeta{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--dim);margin-top:5px}
+.pbig{text-align:right}
+.pbig .v{font-family:'Space Grotesk',sans-serif;font-size:44px;font-weight:700;line-height:1;letter-spacing:-.03em}
+.pgrid{display:grid;grid-template-columns:1.05fr .95fr}
+.pcol{padding:18px 20px;min-width:0}
+.pcol+.pcol{border-left:1px solid var(--line)}
+.build{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.build>div{background:var(--panel2);padding:12px}
+.build .v{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:3px}
+.read{margin:14px 0 0;color:var(--dim);font-size:13.5px}
+.read b{color:var(--ink)}
+.pct{margin-top:18px}
+.prow{display:grid;grid-template-columns:118px 1fr 74px;gap:10px;align-items:center;padding:5px 0;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--dim)}
+.prow .t{height:6px;background:var(--panel2);border-radius:3px;position:relative}
+.prow .t i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.prow .t u{position:absolute;top:-4px;width:12px;height:14px;margin-left:-6px;border-radius:3px;border:2px solid var(--panel)}
+.prow b{color:var(--ink);text-align:right;font-weight:500}
+.mix th{cursor:default;padding:6px 8px 8px} .mix td{padding:8px}
+.mix tr.ff td{background:rgba(227,179,65,.07)} .mix tr.ff td.l{color:var(--gold)}
+.mix tbody tr{cursor:default}
+.ubar{display:inline-block;height:4px;background:var(--faint);border-radius:2px;vertical-align:middle;margin-right:8px}
+.heat{position:relative;width:100%;max-width:330px;margin:10px auto 0;aspect-ratio:1/1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.heat canvas,.heat svg{position:absolute;inset:0;width:100%;height:100%}
+.hcap{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);max-width:330px;margin:8px auto 0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.split>div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.split .v{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700}
+.sub2{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* scatter */
+.scat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.scat svg{width:100%;height:auto;display:block}
+.scat circle{cursor:pointer;transition:r .1s}
+.axl{font-family:'IBM Plex Mono',monospace;font-size:10px;fill:var(--faint)}
+.axt{font-family:'IBM Plex Mono',monospace;font-size:10.5px;fill:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.tip{position:fixed;pointer-events:none;background:#05080C;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim);z-index:9;display:none;white-space:nowrap}
+.tip b{color:var(--ink);font-family:Inter,sans-serif;font-size:12.5px;display:block;margin-bottom:2px}
+
+.adv{margin:16px 0 0;padding:14px 16px;background:var(--panel2);border:1px solid var(--line);border-left:2px solid var(--gold);border-radius:8px}
+.adv h4{font-family:'Space Grotesk',sans-serif;font-size:14px;margin:0 0 8px}
+.adv ul{margin:0;padding-left:18px;color:var(--dim);font-size:13px}
+.adv li{margin:0 0 7px} .adv b{color:var(--ink)}
+.adv .ok{color:var(--dim);font-size:13px;margin:0 0 8px}
+.adv .fine{font-size:11px;color:var(--faint);margin-top:8px}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;padding:26px 18px;text-align:center;background:var(--panel2)}
+.drop.over{border-color:var(--gold);background:rgba(227,179,65,.06)}
+.drop p{margin:12px auto 0;color:var(--dim);font-size:12.5px;max-width:60ch}
+.err{color:#FF7A7F;font-size:13px;margin-top:10px}
+.setrow{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin:18px 0 14px}
+.setrow input{width:70px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 10px;font:inherit;font-size:13px}
+.xbtn{background:none;border:0;color:var(--faint);cursor:pointer;font-size:15px;padding:2px 6px} .xbtn:hover{color:#FF7A7F}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(227,179,65,.4);border-radius:4px;padding:1px 5px;margin-left:7px;font-weight:500}
+.pencard{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:12px;padding:18px 20px;margin-top:14px}
+.pencard svg{width:100%;height:auto;display:block;margin-top:14px}
+#ptbl tbody tr{cursor:default}
+details{border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-top:12px}
+summary{cursor:pointer;padding:14px 16px;font-family:'Space Grotesk',sans-serif;font-weight:700}
+details .in{padding:0 16px 16px;color:var(--dim);font-size:13px;max-width:86ch}
+details .in p{margin:0 0 10px}
+footer{margin-top:40px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);padding-top:14px}
+
+@media (max-width:820px){
+  .inputs{grid-template-columns:1fr}
+  .pgrid{grid-template-columns:1fr} .pcol+.pcol{border-left:0;border-top:1px solid var(--line)}
+  .crow,.chead{grid-template-columns:118px 1fr 84px;gap:10px} .crow .val{font-size:17px}
+  .pbig{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+  <div class="brand"><b>No Brand</b> Baseball Analytics</div>
+  <h1>Fastball <em>Deceptiveness</em> Index</h1>
+  <p class="lede">Some four-seamers get more swings and misses than their velocity and movement say they should.
+    FDI starts with <b>No Brand Stuff+</b> and adjusts it for two things a hitter has to deal with:
+    <b>how flat the pitch comes in</b>, and <b>how much more it rides than his arm slot suggests</b>.</p>
+  <div class="cta"><a class="btn pri" href="#board">Leaderboard</a><a class="btn" href="#clients">No Brand arms</a><a class="btn" href="#pen">Grade a bullpen</a><a class="btn" href="#pitcher">Pitcher profiles</a><a class="btn" href="#league">League explorer</a></div>
+  <div class="seasonbar" id="seasonbar"></div>
+</div></div>
+
+<div class="wrap">
+
+<section id="how">
+  <h2>How FDI works</h2>
+  <p class="sdesc">A fastball with average approach angle and the ride you would expect from its arm slot scores its Stuff+.
+    Flatter and more surprising pushes the number up; steeper and more predictable pulls it down.</p>
+  <div class="formula"><span>FDI</span><span class="op">=</span><span>Stuff+</span><span class="op">× ( 1 +</span>
+    <span><span class="w">0.15</span> · HAVAA</span><span class="op">+</span><span><span class="w">0.10</span> · Arm-Angle Ride</span><span class="op">)</span></div>
+  <div class="inputs" id="inputs"></div>
+</section>
+
+<section id="carry">
+  <h2 id="carryh"></h2>
+  <p class="sdesc" id="carryd"></p>
+  <div class="chead"><span>Next-season result</span><span class="ax"><span>−1</span><span>0</span><span>+1</span></span><span style="text-align:right">Correlation (r)</span></div>
+  <div class="cor" id="cor"></div>
+  <div class="key"><span><i style="width:16px;height:10px;background:var(--gold);border-radius:2px"></i>FDI the year before</span>
+    <span><i style="width:16px;height:2px;background:#fff;opacity:.55"></i>95% interval</span>
+    <span><i style="width:2px;height:14px;background:var(--cold)"></i>Stuff+ alone, for comparison</span></div>
+</section>
+
+<section id="board">
+  <h2 id="boardh"></h2>
+  <p class="sdesc">Every pitcher with 200 or more four-seamers. Click a column to sort, click a pitcher to open his profile.</p>
+  <div class="bar">
+    <div class="chips" id="tabs"></div>
+    <div style="display:flex;gap:8px;flex:1;min-width:260px;max-width:520px">
+      <input type="search" id="q" placeholder="Search pitcher or team" aria-label="Search pitcher or team">
+      <select id="role" aria-label="Role"><option value="">All roles</option><option value="SP">Starters</option><option value="RP">Relievers</option></select>
+    </div>
+  </div>
+  <div class="tw"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="pager"><span id="pinfo"></span><span><button id="pprev">‹ Prev</button> <button id="pnext">Next ›</button></span></div>
+</section>
+
+<section id="clients">
+  <h2>No Brand arms</h2>
+  <p class="sdesc" id="clientsd"></p>
+  <div class="tw"><table id="ctbl"><thead></thead><tbody></tbody></table></div>
+  <p class="mono" id="clientsn" style="font-size:11px;color:var(--faint);margin-top:10px"></p>
+</section>
+
+<section id="pitcher">
+  <h2>Pitcher profile</h2>
+  <p class="sdesc">Where the score comes from, what the pitch does against each side, and where he throws it.</p>
+  <div class="bar">
+    <div style="min-width:240px"><label class="fl" for="psel">Pitcher</label><select id="psel" style="width:100%"></select></div>
+    <div><label class="fl">No Brand arms</label><div class="chips" id="quick"></div></div>
+  </div>
+  <div class="prof" id="prof"></div>
+</section>
+
+<section id="pen">
+  <h2>Grade a bullpen</h2>
+  <p class="sdesc">Upload the TrackMan pitch file (CSV) from a pen. The page finds the four-seamers, grades them with the same model as the
+    board above, and keeps every session so you can watch the number move through the offseason.</p>
+  <div class="drop" id="drop">
+    <button class="btn pri" id="upbtn" type="button">Upload TrackMan file</button>
+    <input type="file" id="file" accept=".csv,text/csv" multiple hidden>
+    <p>Or drop one or more CSV files here. Files are read in this browser and saved on this device only. Nothing is sent anywhere.</p>
+    <div class="err" id="perr" role="alert"></div>
+  </div>
+  <div id="penout"></div>
+</section>
+
+<section id="league">
+  <h2>League explorer</h2>
+  <p class="sdesc">Each dot is one four-seamer, colored by FDI. Hover for the pitcher, click to open his profile.</p>
+  <div class="bar">
+    <div class="chips" id="presets"></div>
+    <div style="display:flex;gap:8px;align-items:end">
+      <div><label class="fl" for="sx">Across</label><select id="sx"></select></div>
+      <div><label class="fl" for="sy">Up</label><select id="sy"></select></div>
+    </div>
+  </div>
+  <div class="scat"><svg id="sc" viewBox="0 0 1100 520" role="img" aria-label="League scatter plot"></svg>
+    <div class="key" id="sckey"></div></div>
+</section>
+
+<section id="method">
+  <h2>Method and credit</h2>
+  <details open><summary>Where the idea comes from</summary><div class="in">
+    <p>The Fastball Deceptiveness Index, its formula and its weights are the work of <a href="https://www.traftonobrien.com/projects/fastball-deceptiveness-index" target="_blank" rel="noopener">Trafton O'Brien</a>.
+      His research paper lays out the reasoning. This page is No Brand's build of his model on our own inputs, so the scores here will not match his exactly.</p>
+    <p>What is different here: the base grade is No Brand Stuff+ instead of a public Stuff+, and both adjustments are computed from pitch-by-pitch tracking instead of taken from a published leaderboard.</p>
+  </div></details>
+  <details><summary>Sample and definitions</summary><div class="in" id="defs"></div></details>
+</section>
+
+<footer id="foot"></footer>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const D = /*DATA*/null;
+const P = D.P, byId = Object.fromEntries([...P, ...D.X].map(p => [p.id, p]));
+const $ = s => document.querySelector(s);
+const f1 = v => v == null ? '–' : v.toFixed(1), f2 = v => v == null ? '–' : v.toFixed(2);
+const pc = v => v == null ? '–' : (v * 100).toFixed(1) + '%';
+const x3 = v => v == null ? '–' : v.toFixed(3).replace(/^0/, '');
+const sg = (v, d = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- derived ----------
+[...P, ...D.X].forEach((p, i) => { p.rank = p.sm ? 1 + P.filter(o => o.fdi > p.fdi).length : i + 1; p.d = p.fdi_p == null ? null : +(p.fdi - p.fdi_p).toFixed(2);
+  p.hz = p.havaa_z; p.az = p.aa_z; p.hpts = p.stuff * 0.15 * p.havaa_z; p.apts = p.stuff * 0.10 * p.aa_z; p.ride = p.ivb - p.ivb_exp; });
+const SORTED = {}, pool = k => SORTED[k] || (SORTED[k] = P.map(p => p[k]).filter(v => v != null).sort((a, b) => a - b));
+const med = k => pool(k)[pool(k).length >> 1];
+const pctOf = (k, v) => { const s = pool(k); let i = 0; while (i < s.length && s[i] < v) i++; return i / s.length; };
+
+// ---------- how to get more deceptive ----------
+// m needs: stuff, hz, az, havaa, ride, velo, ivb, ivb_exp, hb, ext, relz, arm, up (+ whiff_up, whiff_dn for game data)
+function advice(m, pen) {
+  if (m.hz == null) return '';
+  const L = D.lev, who = pen ? 'This fastball' : 'His four-seamer', tips = [], good = [];
+  const hPts = deg => m.stuff * 0.15 * deg / D.pool.havaa_sd, n0 = v => Math.max(1, Math.round(v));
+  if (m.hz > 0.8) good.push(`a flat approach angle (${m.havaa.toFixed(2)}° flatter than average)`);
+  if (m.ride > 0.8) good.push(`${m.ride.toFixed(1)} in. more ride than the slot predicts`);
+  if (m.stuff > 110) good.push(`a ${m.stuff.toFixed(0)} Stuff+`);
+  if (m.ride < -0.4) {
+    const gap = -m.ride, pts = m.stuff * 0.10 * gap / D.pool.ivb_sd + hPts(gap * L.ivb), hq = pctOf('hb', m.hb);
+    const why = hq > .65 ? ` It runs ${m.hb.toFixed(0)} in. to the arm side, more than most four-seamers, so some of the spin is going into run instead of ride. Staying behind the ball is the usual fix.`
+      : hq < .25 ? ` It only moves ${m.hb.toFixed(0)} in. to the arm side, which points to some cut. Cleaning up the cut usually brings ride back.`
+      : ` That usually comes down to spin direction and how clean the backspin is.`;
+    tips.push([pts, `<b>Ride is the first place to look.</b> It gets ${m.ivb.toFixed(1)} in. where a ${m.arm.toFixed(0)}° arm slot usually gets ${m.ivb_exp.toFixed(1)}. Closing that ${gap.toFixed(1)} in. gap is worth about <b>${n0(pts)} FDI points</b>.${why}`]);
+  } else if (m.ride < 0.8) {
+    const per = m.stuff * 0.10 / D.pool.ivb_sd + hPts(L.ivb);
+    tips.push([per * .6, `<b>Ride is about what the slot predicts,</b> so hitters see what they expect. Every extra inch of ride from the same slot is worth about <b>${n0(per)} FDI points</b>.`]);
+  }
+  if (pctOf('relz', m.relz) > .65) { const per = hPts(-L.relz * 2 / 12);
+    tips.push([hPts(L.relz * (med('relz') - m.relz)) * .5, `<b>Release height.</b> At ${m.relz.toFixed(1)} ft it is higher than ${Math.round(pctOf('relz', m.relz) * 100)}% of four-seamers, which makes the ball come in steeper. Most of that is how he is built and where his slot is, so treat it as context. For scale, 2 inches lower is worth about ${n0(per)} FDI points.`]); }
+  if (!pen && pctOf('velo', m.velo) < .4) { const per = hPts(L.velo);
+    tips.push([per * 1.2, `<b>Velocity.</b> At ${m.velo.toFixed(1)} mph, each added mph is worth about ${n0(per)} FDI points through approach angle alone, before Stuff+ moves.`]); }
+  if (m.up != null) {
+    if (m.hz >= 0.3 && m.up < med('up') - 0.03) tips.push([7, `<b>Use the top of the zone more.</b> A flat fastball plays best up, and ${pen ? 'in this pen ' : ''}only ${(m.up * 100).toFixed(0)}% were in the top third or higher (league middle: ${(med('up') * 100).toFixed(0)}%).` +
+      (m.whiff_up != null && m.whiff_dn != null && m.whiff_up > m.whiff_dn ? ` Hitters miss ${(m.whiff_up * 100).toFixed(0)}% of swings up there against ${(m.whiff_dn * 100).toFixed(0)}% lower down.` : '') + ` This does not change the score, but it is where the score pays off.`]);
+    else if (m.hz <= -0.5) tips.push([3, `<b>${who} comes in steep,</b> so living at the letters will not play the way it does for a flat one. The cheaper points are ride and velocity, not chasing flatness.`]);
+  }
+  tips.sort((a, b) => b[0] - a[0]);
+  return `<div class="adv"><h4>How to get more deceptive</h4>
+    ${good.length ? `<p class="ok">Already working: ${good.join(', ')}.</p>` : ''}
+    <ul>${tips.slice(0, 3).map(t => `<li>${t[1]}</li>`).join('')}</ul>
+    <div class="fine">Point values come from how these traits relate across ${P.length} big-league four-seamers. They show where the score is leaking, not a training plan.</div></div>`;
+}
+function pctile(key, inv) {
+  const s = P.map(p => p[key]).filter(v => v != null).sort((a, b) => a - b);
+  return v => { if (v == null) return null; let lo = 0, hi = s.length; while (lo < hi) { const m = (lo + hi) >> 1; s[m] < v ? lo = m + 1 : hi = m; }
+    const q = lo / (s.length - 1); return Math.max(0, Math.min(1, inv ? 1 - q : q)); };
+}
+const PCT = { fdi: pctile('fdi'), stuff: pctile('stuff'), havaa_z: pctile('havaa_z'), aa_z: pctile('aa_z'), velo: pctile('velo'),
+  whiff: pctile('whiff'), xwoba: pctile('xwoba', true), ext: pctile('ext'), d: pctile('d') };
+// diverging blue -> neutral -> red, built for the dark panel
+function heatCol(q) {
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const C = [59, 142, 234], N = [42, 52, 66], H = [229, 72, 77];
+  const c = q < .5 ? mix(C, N, q / .5) : mix(N, H, (q - .5) / .5);
+  return `rgb(${c})`;
+}
+const ord = n => n + (['th','st','nd','rd'][(n % 100 - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
+
+// ---------- header ----------
+$('#seasonbar').innerHTML = [[D.season + ' regular season', `${D.start} to ${D.end}`], ['Pitchers scored', P.length],
+  ['Pitches graded', D.pitches.toLocaleString()], ['Leader', `${P[0].name} ${P[0].fdi.toFixed(1)}`], ['Built', D.built]]
+  .map(([a, b]) => `<span class="sbit">${a} <b>${b}</b></span>`).join('');
+
+const S = D.corr.stab;
+$('#inputs').innerHTML = [
+  ['No Brand Stuff+', '', 'Our grade for the pitch itself: velocity, movement, spin, release and extension. 100 is league average and 10 points is one standard deviation.', S.stuff],
+  ['HAVAA', '× 0.15', 'Height-adjusted vertical approach angle. How flat does the fastball come in compared with other four-seamers that cross the plate at the same height?', S.havaa_z],
+  ['Arm-Angle Ride', '× 0.10', 'How much more (or less) the fastball rides than you would expect from the pitcher’s arm angle. Hitters learn what a slot usually produces.', S.aa_z],
+].map(([h, w, t, c]) => `<div class="inp"><h3>${h}<span>${w}</span></h3><p>${t}</p>
+  <div class="st">${D.prev} → ${D.season} r <b>${c.r.toFixed(3)}</b><br>95% CI ${c.lo.toFixed(3)} to ${c.hi.toFixed(3)} · n = ${c.n}</div></div>`).join('');
+
+// ---------- correlations ----------
+$('#carryh').textContent = `Does it carry into next season?`;
+$('#carryd').innerHTML = `${S.fdi.n} pitchers threw 200+ four-seamers in both ${D.prev} and ${D.season}. Each bar asks: how well did a pitcher’s
+  ${D.prev} FDI line up with what he did in ${D.season}? For xwOBA, FIP and ERA a negative number is the good direction.
+  ${(() => { const o = D.corr.out, w = o.filter(x => Math.abs(x.fdi.r) > Math.abs(x.stuff.r)).length;
+    return w === 0 ? `<b style="color:var(--ink)">An honest note:</b> on our inputs, Stuff+ by itself tracked every one of these next-season results a little better than FDI did. No Brand Stuff+ already sees release height, extension and arm angle, so part of the deception adjustment is counted twice. FDI is still the better description of <i>why</i> a fastball plays up.`
+      : `FDI beat Stuff+ alone on ${w} of ${o.length} measures.`; })()}`;
+const bar = c => { const l = Math.min(0, c.r), w = Math.abs(c.r);
+  return `<div class="fill" style="left:${50 + l * 50}%;width:${w * 50}%"></div><div class="ci" style="left:${50 + c.lo * 50}%;width:${(c.hi - c.lo) * 50}%"></div>`; };
+$('#cor').innerHTML = [{ lab: 'FDI itself', sub: 'year-to-year stability', fdi: S.fdi, stuff: S.stuff }, ...D.corr.out.map(o => ({ ...o, sub: D.season }))]
+  .map(o => `<div class="crow"><div class="lab">${o.lab}<small>${o.sub}</small></div>
+    <div class="track"><div class="zero"></div>${bar(o.fdi)}<div class="alt" style="left:${50 + o.stuff.r * 50}%"></div></div>
+    <div class="val">${o.fdi.r.toFixed(3).replace('-', '−')}<small>Stuff+ alone ${o.stuff.r.toFixed(3).replace('-', '−')}</small></div></div>`).join('');
+
+// ---------- leaderboard ----------
+const st = { tab: 'top', q: '', role: '', key: 'fdi', dir: -1, page: 0, sel: P[0].id };
+const PER = 15;
+const COLS = [
+  { k: 'rank', lab: '#', cls: 'rk l', f: p => p.rank },
+  { k: 'name', lab: 'Pitcher', cls: 'nm l', f: p => `${esc(p.name)}<small>${p.team}${p.hand === 'L' ? ' · LHP' : ''}</small>` },
+  { k: 'role', lab: 'Role', f: p => p.role }, { k: 'n', lab: 'FF', f: p => p.n },
+  { k: 'fdi', lab: 'FDI', fdi: 1, f: p => p.fdi.toFixed(1) },
+  { k: 'fdi_p', lab: D.prev, tab: 1, f: p => f1(p.fdi_p) },
+  { k: 'd', lab: 'Change', tab: 1, f: p => p.d == null ? '–' : `<span class="${p.d >= 0 ? 'up' : 'dn'}">${sg(p.d)}</span>` },
+  { k: 'stuff', lab: 'Stuff+', f: p => f1(p.stuff) }, { k: 'havaa_z', lab: 'HAVAA', f: p => f2(p.havaa_z) }, { k: 'aa_z', lab: 'Ride', f: p => f2(p.aa_z) },
+  { k: 'velo', lab: 'Velo', f: p => f1(p.velo) }, { k: 'whiff', lab: 'Whiff%', f: p => pc(p.whiff) },
+  { k: 'era', lab: 'ERA', f: p => f2(p.era) }, { k: 'fip', lab: 'FIP', f: p => f2(p.fip) },
+];
+$('#boardh').textContent = `${D.season} leaderboard`;
+$('#tabs').innerHTML = [['top', 'Top FDI'], ['up', 'Biggest risers'], ['down', 'Biggest fallers']]
+  .map(([k, l]) => `<button class="chip" data-t="${k}" aria-pressed="${k === st.tab}">${l}</button>`).join('');
+function rowsNow() {
+  let r = P.filter(p => (!st.role || p.role === st.role) && (!st.q || (p.name + ' ' + p.team).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(st.q)));
+  if (st.tab !== 'top') r = r.filter(p => p.d != null);
+  const k = st.key;
+  return r.sort((a, b) => { const x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir; });
+}
+function drawBoard() {
+  const cols = COLS.filter(c => !c.tab || st.tab !== 'top');
+  $('#tbl thead').innerHTML = '<tr>' + cols.map(c => `<th tabindex="0" data-k="${c.k}" class="${(c.cls || '').includes('l') ? 'l ' : ''}${st.key === c.k ? 'on' : ''}">${c.lab}${st.key === c.k ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('') + '</tr>';
+  const r = rowsNow(), pages = Math.max(1, Math.ceil(r.length / PER)); st.page = Math.min(st.page, pages - 1);
+  const s = r.slice(st.page * PER, st.page * PER + PER);
+  $('#tbl tbody').innerHTML = s.map(p => `<tr tabindex="0" data-id="${p.id}" class="${p.id === st.sel ? 'sel' : ''}">` + cols.map(c =>
+    `<td class="${c.cls || ''}${c.fdi ? ' fdi' : ''}"${c.fdi ? ` style="background:${heatCol(PCT.fdi(p.fdi))}"` : ''}>${c.f(p)}</td>`).join('') + '</tr>').join('')
+    || `<tr><td class="l" colspan="${cols.length}" style="color:var(--dim)">No pitchers match.</td></tr>`;
+  $('#pinfo').textContent = r.length ? `${st.page * PER + 1}–${st.page * PER + s.length} of ${r.length}` : '0 pitchers';
+  $('#pprev').disabled = st.page === 0; $('#pnext').disabled = st.page >= pages - 1;
+}
+$('#tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; st.tab = t; st.page = 0;
+  [st.key, st.dir] = t === 'top' ? ['fdi', -1] : t === 'up' ? ['d', -1] : ['d', 1];
+  document.querySelectorAll('#tabs .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.t === t)); drawBoard(); };
+function sortBy(k) { if (st.key === k) st.dir *= -1; else { st.key = k; st.dir = (k === 'name' || k === 'role' || k === 'rank' || k === 'era' || k === 'fip') ? 1 : -1; } st.page = 0; drawBoard(); }
+$('#tbl thead').onclick = e => { const th = e.target.closest('th'); if (th) sortBy(th.dataset.k); };
+$('#tbl').onkeydown = e => { if (e.key !== 'Enter') return; const th = e.target.closest('th'), tr = e.target.closest('tbody tr');
+  if (th) sortBy(th.dataset.k); else if (tr && tr.dataset.id) pick(+tr.dataset.id, true); };
+$('#tbl tbody').onclick = e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.id) pick(+tr.dataset.id, true); };
+$('#q').oninput = e => { st.q = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); st.page = 0; drawBoard(); };
+$('#role').onchange = e => { st.role = e.target.value; st.page = 0; drawBoard(); };
+$('#pprev').onclick = () => { st.page--; drawBoard(); }; $('#pnext').onclick = () => { st.page++; drawBoard(); };
+
+// ---------- profile ----------
+let side = 'L';
+$('#psel').innerHTML = [...P, ...D.X].sort((a, b) => a.name.split(' ').slice(-1)[0].localeCompare(b.name.split(' ').slice(-1)[0]))
+  .map(p => `<option value="${p.id}">${esc(p.name)} · ${p.team}</option>`).join('');
+$('#psel').onchange = e => pick(+e.target.value);
+const QUICK = D.clients;
+$('#quick').innerHTML = QUICK.map(id => `<button class="chip" data-id="${id}">${esc(byId[id].name.split(' ').slice(-1)[0])}</button>`).join('');
+$('#quick').onclick = e => { if (e.target.dataset.id) pick(+e.target.dataset.id); };
+
+function pick(id, scroll) { st.sel = id; $('#psel').value = id; const d = D.det[id] || {}; if (!d[side]) side = d.L ? 'L' : 'R';
+  drawProfile(); drawBoard(); drawScatter(); if (scroll) $('#pitcher').scrollIntoView(); }
+
+function readout(p) {
+  const flat = p.havaa >= 0, more = p.ride >= 0, out = [];
+  out.push(`His four-seamer comes in <b>${Math.abs(p.havaa).toFixed(2)}° ${flat ? 'flatter' : 'steeper'}</b> than other four-seamers at the same height. That ${p.hpts >= 0 ? 'adds' : 'costs'} <b>${Math.abs(p.hpts).toFixed(1)} FDI points</b>.`);
+  out.push(`From a ${p.arm.toFixed(0)}° arm angle you would expect about ${p.ivb_exp.toFixed(1)} in. of ride. He gets <b>${p.ivb.toFixed(1)} in.</b>, which is ${Math.abs(p.ride).toFixed(1)} in. ${more ? 'more' : 'less'} and ${p.apts >= 0 ? 'adds' : 'costs'} <b>${Math.abs(p.apts).toFixed(1)} points</b>.`);
+  if (p.whiff_up != null && p.whiff_dn != null) out.push(`He throws ${(p.up * 100).toFixed(0)}% of them in the top third of the zone or above, where hitters miss on <b>${(p.whiff_up * 100).toFixed(0)}%</b> of swings, against ${(p.whiff_dn * 100).toFixed(0)}% lower down.`);
+  return out.join(' ');
+}
+function drawProfile() {
+  const p = byId[st.sel], d = D.det[p.id] || {}, s = d[side];
+  const prow = (lab, key, txt) => { const q = PCT[key](p[key]); return q == null ? '' : `<div class="prow"><span>${lab}</span>
+    <div class="t"><i style="width:${q * 100}%;background:${heatCol(q)}"></i><u style="left:${q * 100}%;background:${heatCol(q)}"></u></div><b>${txt}</b></div>`; };
+  const mixMax = s ? Math.max(...s.mix.map(m => m[1])) : 1;
+  $('#prof').innerHTML = `
+  <div class="phead"><div><div class="pname">${esc(p.name)}</div>
+      <div class="pmeta">${p.team} · ${p.hand}HP · ${p.role} · ${p.n.toLocaleString()} four-seamers (${(p.usage * 100).toFixed(0)}% of pitches${p.sm ? ', under the 200 cutoff' : ''})${p.ipn ? ` · ${p.ipn.toFixed(1)} IP, ${f2(p.era)} ERA, ${f2(p.fip)} FIP` : ''}</div></div>
+    <div class="pbig"><div class="eyebrow">Four-seam FDI · ${p.sm ? 'would rank ' : ''}${ord(p.rank)} of ${P.length}</div><div class="v" style="color:${PCT.fdi(p.fdi) > .5 ? '#FF8E92' : '#8CC0F7'}">${p.fdi.toFixed(1)}</div>
+      ${p.d == null ? '' : `<div class="mono" style="font-size:11px;color:var(--dim)">${D.prev}: ${p.fdi_p.toFixed(1)} <span class="${p.d >= 0 ? 'up' : 'dn'}">${sg(p.d)}</span></div>`}</div></div>
+  <div class="pgrid"><div class="pcol">
+    <div class="build"><div><div class="eyebrow">Stuff+</div><div class="v">${p.stuff.toFixed(1)}</div></div>
+      <div><div class="eyebrow">HAVAA</div><div class="v ${p.hpts >= 0 ? 'up' : 'dn'}">${sg(p.hpts)}</div></div>
+      <div><div class="eyebrow">Arm-angle ride</div><div class="v ${p.apts >= 0 ? 'up' : 'dn'}">${sg(p.apts)}</div></div></div>
+    <p class="read">${readout(p)}</p>
+    ${advice(p)}
+    <div class="pct"><div class="eyebrow" style="margin-bottom:6px">Where he ranks among ${P.length} four-seamers</div>
+      ${prow('Stuff+', 'stuff', p.stuff.toFixed(1))}${prow('HAVAA', 'havaa_z', sg(p.havaa, 2) + '°')}${prow('Arm-angle ride', 'aa_z', sg(p.ride) + ' in')}
+      ${prow('Velocity', 'velo', p.velo.toFixed(1) + ' mph')}${prow('Extension', 'ext', p.ext.toFixed(1) + ' ft')}
+      ${prow('Whiff%', 'whiff', pc(p.whiff))}${prow('xwOBA', 'xwoba', x3(p.xwoba))}</div>
+    <div class="sub2"><span>Pitch mix</span><span class="chips">${['L', 'R'].map(h => `<button class="chip" data-side="${h}" aria-pressed="${h === side}" ${d[h] ? '' : 'disabled style="opacity:.3"'}>vs ${h}HH</button>`).join('')}</span></div>
+    ${s ? `<table class="mix"><thead><tr><th class="l">Pitch</th><th>Usage</th><th>Whiff%</th><th>xwOBA</th><th>N</th></tr></thead><tbody>
+      ${s.mix.map(m => `<tr class="${m[0] === 'FF' ? 'ff' : ''}"><td class="l nm">${D.pt[m[0]]}</td><td><i class="ubar" style="width:${m[1] / mixMax * 60}px${m[0] === 'FF' ? ';background:var(--gold)' : ''}"></i>${pc(m[1])}</td><td>${pc(m[2])}</td><td>${x3(m[3])}</td><td>${m[4]}</td></tr>`).join('')}
+      </tbody></table>` : '<p class="read">Not enough pitches to this side.</p>'}
+  </div><div class="pcol">
+    <div class="sub2" style="margin-top:0"><span>Four-seam locations</span><span class="mono" style="font-size:11px;color:var(--dim);font-weight:400">vs ${side}HH · ${s ? s.n : 0} pitches</span></div>
+    <div class="heat"><canvas id="hm" width="330" height="330"></canvas><svg viewBox="0 0 100 100" id="hz"></svg></div>
+    <div class="hcap"><span>Pitcher’s view</span><span>less <i style="display:inline-block;width:54px;height:6px;vertical-align:middle;border-radius:3px;background:linear-gradient(90deg,rgba(229,72,77,.08),#E5484D)"></i> more</span></div>
+    <div class="split"><div><div class="eyebrow">Top third and up</div><div class="v">${p.whiff_up == null ? '–' : (p.whiff_up * 100).toFixed(1) + '%'}</div><div class="mono" style="font-size:10.5px;color:var(--faint)">whiffs per swing · ${(p.up * 100).toFixed(0)}% of FF</div></div>
+      <div><div class="eyebrow">Middle and down</div><div class="v">${p.whiff_dn == null ? '–' : (p.whiff_dn * 100).toFixed(1) + '%'}</div><div class="mono" style="font-size:10.5px;color:var(--faint)">whiffs per swing · ${((1 - p.up) * 100).toFixed(0)}% of FF</div></div></div>
+    <div class="split"><div><div class="eyebrow">Approach angle</div><div class="v">${(-p.vaa).toFixed(2)}°</div><div class="mono" style="font-size:10.5px;color:var(--faint)">downhill at the plate</div></div>
+      <div><div class="eyebrow">Arm angle · ride</div><div class="v">${p.arm.toFixed(0)}° · ${p.ivb.toFixed(1)}</div><div class="mono" style="font-size:10.5px;color:var(--faint)">expected ride ${p.ivb_exp.toFixed(1)} in</div></div></div>
+  </div></div>`;
+  document.querySelectorAll('#prof [data-side]').forEach(b => b.onclick = () => { if (b.disabled) return; side = b.dataset.side; drawProfile(); });
+  drawHeat(s);
+}
+function drawHeat(s) {
+  const [GX, GZ, X0, X1, Z0, Z1] = D.grid, cv = $('#hm'), ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const sx = x => (x - X0) / (X1 - X0) * 100, sz = z => (1 - (z - Z0) / (Z1 - Z0)) * 100;
+  // pitcher's view: mirror left-right
+  const zl = sx(-0.83), zr = sx(0.83), zt = sz(3.5), zb = sz(1.5), w = zr - zl, h = zb - zt;
+  $('#hz').innerHTML = `<rect x="${zl}" y="${zt}" width="${w}" height="${h}" fill="none" stroke="#E8EEF6" stroke-width=".7"/>` +
+    [1, 2].map(i => `<line x1="${zl + w * i / 3}" x2="${zl + w * i / 3}" y1="${zt}" y2="${zb}" stroke="#E8EEF6" stroke-opacity=".3" stroke-width=".35"/>
+      <line y1="${zt + h * i / 3}" y2="${zt + h * i / 3}" x1="${zl}" x2="${zr}" stroke="#E8EEF6" stroke-opacity=".3" stroke-width=".35"/>`).join('') +
+    `<path d="M${sx(-.71)} 96 L${sx(.71)} 96 L${sx(.71)} 97.5 L50 99.5 L${sx(-.71)} 97.5Z" fill="none" stroke="#5C6979" stroke-width=".5"/>`;
+  if (!s || !s.n) return;
+  // smooth the grid (two box passes), then paint through a small canvas scaled up
+  let g = s.g.slice();
+  for (let pass = 0; pass < 1; pass++) { const o = new Array(g.length).fill(0);
+    for (let z = 0; z < GZ; z++) for (let x = 0; x < GX; x++) { let t = 0, n = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const a = z + dz, b = x + dx; if (a < 0 || b < 0 || a >= GZ || b >= GX) continue; const wt = (dz || dx) ? 1 : 2; t += g[a * GX + b] * wt; n += wt; }
+      o[z * GX + x] = t / n; } g = o; }
+  const mx = Math.max(...g), off = document.createElement('canvas'); off.width = GX; off.height = GZ;
+  const oc = off.getContext('2d'), im = oc.createImageData(GX, GZ);
+  for (let z = 0; z < GZ; z++) for (let x = 0; x < GX; x++) { const v = g[z * GX + x] / mx, i = ((GZ - 1 - z) * GX + (GX - 1 - x)) * 4;
+    im.data[i] = 229; im.data[i + 1] = 72 + 60 * v * v; im.data[i + 2] = 77; im.data[i + 3] = 255 * Math.pow(v, 1.35) * .95; }
+  oc.putImageData(im, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(off, 0, 0, cv.width, cv.height);
+}
+
+// ---------- No Brand arms ----------
+function drawClients() {
+  const C = D.clients.map(id => byId[id]).sort((a, b) => b.fdi - a.fdi);
+  $('#clientsd').textContent = `Where our arms' four-seamers sat on the ${D.season} board. Click a name to open the full profile and the notes on where his points are.`;
+  const cols = [['Rank', p => `${ord(p.rank)}<span style="color:var(--faint)"> / ${P.length}</span>`, 'l'], ['Pitcher', p => `${esc(p.name)}<small>${p.team}${p.hand === 'L' ? ' · LHP' : ''}</small>${p.sm ? '<span class="tag">small sample</span>' : ''}`, 'nm l'],
+    ['FF', p => p.n], ['FDI', p => p.fdi.toFixed(1), 'fdi'], ['Stuff+', p => f1(p.stuff)], ['HAVAA pts', p => `<span class="${p.hpts >= 0 ? 'up' : 'dn'}">${sg(p.hpts)}</span>`],
+    ['Ride pts', p => `<span class="${p.apts >= 0 ? 'up' : 'dn'}">${sg(p.apts)}</span>`], ['Velo', p => f1(p.velo)], ['Whiff%', p => pc(p.whiff)],
+    [D.prev, p => f1(p.fdi_p)], ['Change', p => p.d == null ? '–' : `<span class="${p.d >= 0 ? 'up' : 'dn'}">${sg(p.d)}</span>`]];
+  $('#ctbl thead').innerHTML = '<tr>' + cols.map(c => `<th class="${(c[2] || '').includes('l') ? 'l' : ''}" style="cursor:default">${c[0]}</th>`).join('') + '</tr>';
+  $('#ctbl tbody').innerHTML = C.map(p => `<tr tabindex="0" data-id="${p.id}">` + cols.map(c => `<td class="${c[2] || ''}"${c[2] === 'fdi' ? ` style="background:${heatCol(PCT.fdi(p.fdi))}"` : ''}>${c[1](p)}</td>`).join('') + '</tr>').join('');
+  $('#clientsn').textContent = `Small sample = fewer than 200 big-league four-seamers in ${D.season}; the rank shows where that score would have landed. Arms without a big-league four-seam sample are not listed: grade a pen file below to place them.`;
+}
+$('#ctbl tbody').onclick = e => { const tr = e.target.closest('tr'); if (tr) pick(+tr.dataset.id, true); };
+$('#ctbl tbody').onkeydown = e => { const tr = e.target.closest('tr'); if (e.key === 'Enter' && tr) pick(+tr.dataset.id, true); };
+
+// ---------- pen upload ----------
+/*GRADER*/
+const G = D.G, KEY = 'nb-fdi-pens-v1';
+let PEN = { sessions: [], set: {} }, penSel = null;
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.sessions) PEN = o; } catch (e) {}
+const savePen = () => { try { localStorage.setItem(KEY, JSON.stringify(PEN)); } catch (e) {} };
+function nbAddText(text, name) {
+  const { sessions, error } = nbSessions(nbParseCsv(text), name);
+  if (error) return `${name}: ${error}`;
+  const ff = sessions.filter(s => s.ff.length);
+  if (!ff.length) return `${name}: no four-seam fastballs are tagged in this file.`;
+  for (const s of ff) { PEN.sessions = PEN.sessions.filter(o => !(o.pitcher === s.pitcher && o.date === s.date)); PEN.sessions.push(s); penSel = s.pitcher; }
+  return null;
+}
+async function addFiles(files) { const errs = [];
+  for (const f of files) { const e = nbAddText(await f.text(), f.name); if (e) errs.push(e); }
+  $('#perr').textContent = errs.join(' '); savePen(); drawPen(); }
+$('#upbtn').onclick = () => $('#file').click();
+$('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+const dlab = s => { if (!s.date) return esc(s.file || 'No date'); const [y, m, d] = s.date.split('-'); return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${+d}, ${y}`; };
+function drawPen() {
+  const names = [...new Set(PEN.sessions.map(s => s.pitcher))].sort();
+  if (!names.length) { $('#penout').innerHTML = ''; return; }
+  if (!names.includes(penSel)) penSel = names[0];
+  const set = PEN.set[penSel] || {};
+  const S = PEN.sessions.filter(s => s.pitcher === penSel).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const R = S.map(s => ({ s, g: nbGrade(G, s, set) })), ok = R.filter(r => r.g.fdi != null), last = ok[ok.length - 1], first = ok[0];
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim();
+  const game = [...P, ...D.X].find(p => norm(p.name) === norm(penSel));
+  const eq = v => 1 + P.filter(p => p.fdi > v).length, q = v => PCT.fdi(v);
+  let h = `<div class="pencard"><div class="bar" style="align-items:end">
+    <div style="min-width:220px"><label class="fl" for="pensel">Pitcher</label><select id="pensel" style="width:100%">${names.map(n => `<option${n === penSel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div class="setrow" style="margin:0"><div><label class="fl" for="hft">Height</label><input id="hft" type="number" min="4" max="7" placeholder="ft" value="${set.height != null ? Math.floor(set.height + 1e-6) : ''}" style="width:54px"> <input id="hin" type="number" min="0" max="11" placeholder="in" aria-label="Height inches" value="${set.height != null ? Math.round((set.height % 1) * 12) % 12 : ''}" style="width:54px"></div>
+      <div><label class="fl" for="arm">Arm angle °</label><input id="arm" type="number" min="-20" max="80" placeholder="auto" value="${set.arm != null ? set.arm : ''}"></div>
+      <button class="btn" id="penclear" type="button" style="font-size:11.5px;padding:9px 13px">Remove pitcher</button></div></div>`;
+  if (last) { const g = last.g, d = ok.length > 1 ? g.fdi - first.g.fdi : null;
+    h += `<div class="phead" style="padding:16px 0;border-top:1px solid var(--line);margin-top:14px"><div><div class="pname">${esc(penSel)}</div>
+        <div class="pmeta">Latest pen: ${dlab(last.s)} · ${g.n} four-seamers of ${g.total} pitches · ${g.velo.toFixed(1)} mph · ${g.ivb.toFixed(1)} in. ride</div></div>
+      <div class="pbig"><div class="eyebrow">Pen FDI</div><div class="v" style="color:${q(g.fdi) > .5 ? '#FF8E92' : '#8CC0F7'}">${g.fdi.toFixed(1)}</div>
+        ${d == null ? '' : `<div class="mono" style="font-size:11px;color:var(--dim)">since ${dlab(first.s)} <span class="${d >= 0 ? 'up' : 'dn'}">${sg(d)}</span></div>`}</div></div>
+    <div class="build"><div><div class="eyebrow">Stuff+</div><div class="v">${g.stuff.toFixed(1)}</div></div>
+      <div><div class="eyebrow">HAVAA</div><div class="v ${g.hpts >= 0 ? 'up' : 'dn'}">${sg(g.hpts)}</div></div>
+      <div><div class="eyebrow">Arm-angle ride</div><div class="v ${g.apts >= 0 ? 'up' : 'dn'}">${sg(g.apts)}</div></div></div>
+    <p class="read">On the ${D.season} big-league board a ${g.fdi.toFixed(1)} would rank <b>${ord(eq(g.fdi))} of ${P.length}</b>.${game ? ` In ${D.season} games his four-seamer scored <b>${game.fdi.toFixed(1)}</b>.` : ''}
+      It comes in <b>${Math.abs(g.havaa).toFixed(2)}° ${g.havaa >= 0 ? 'flatter' : 'steeper'}</b> than big-league four-seamers at the same height, and gets ${Math.abs(g.ride).toFixed(1)} in. ${g.ride >= 0 ? 'more' : 'less'} ride than a ${g.arm.toFixed(0)}° slot predicts.
+      ${g.armSrc === 'estimated' ? `The file has no arm angle, so ${g.arm.toFixed(0)}° is estimated from the release point${set.height != null ? ' and height' : ''}. It can be off by about ${g.armSd.toFixed(0)}°, which moves the score roughly ±${g.armSwing.toFixed(0)} points. Enter ${set.height == null ? 'his height, or ' : ''}a measured arm angle to tighten it.` : `Arm angle entered: ${g.arm.toFixed(0)}°.`}</p>
+    ${advice({ stuff: g.stuff, hz: g.hz, az: g.az, havaa: g.havaa, ride: g.ride, velo: g.velo, ivb: g.ivb, ivb_exp: g.ivbExp, hb: g.hb, ext: g.ext, relz: g.relz, arm: g.arm, up: g.up }, true)}`;
+  }
+  if (ok.length > 1) { const W = 1100, H = 230, m = { l: 50, r: 30, t: 30, b: 40 }, v = ok.map(r => r.g.fdi).concat(game ? [game.fdi] : []);
+    const lo = Math.min(...v) - 4, hi = Math.max(...v) + 4, X = i => m.l + (ok.length === 1 ? .5 : i / (ok.length - 1)) * (W - m.l - m.r), Y = y => H - m.b - (y - lo) / (hi - lo) * (H - m.t - m.b);
+    h += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pen FDI by session">` + ticks(lo, hi, 4).map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="#1E2836"/><text class="axl" x="${m.l - 8}" y="${Y(t) + 3}" text-anchor="end">${t}</text>`).join('') +
+      (game ? `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(game.fdi)}" y2="${Y(game.fdi)}" stroke="#8D9AAB" stroke-dasharray="5 4"/><text class="axl" x="${W - m.r}" y="${Y(game.fdi) - 5}" text-anchor="end" style="fill:#8D9AAB">${D.season} in games ${game.fdi.toFixed(1)}</text>` : '') +
+      `<polyline fill="none" stroke="#E3B341" stroke-width="2" points="${ok.map((r, i) => X(i) + ',' + Y(r.g.fdi)).join(' ')}"/>` +
+      ok.map((r, i) => `<circle cx="${X(i)}" cy="${Y(r.g.fdi)}" r="5.5" fill="#E3B341" stroke="#111823" stroke-width="2"/><text x="${X(i)}" y="${Y(r.g.fdi) - 11}" text-anchor="middle" fill="#E8EEF6" font-family="Space Grotesk" font-weight="700" font-size="13">${r.g.fdi.toFixed(1)}</text>
+        <text class="axl" x="${X(i)}" y="${H - m.b + 18}" text-anchor="${i === 0 ? 'start' : i === ok.length - 1 ? 'end' : 'middle'}">${dlab(r.s)}</text>`).join('') + '</svg>'; }
+  h += `<div class="tw" style="margin-top:14px"><table id="ptbl"><thead><tr>${['Session', 'FF', 'Velo', 'Ride', 'HAVAA', 'Stuff+', 'HAVAA pts', 'Ride pts', 'FDI', 'Would rank', ''].map((c, i) => `<th class="${i ? '' : 'l'}" style="cursor:default">${c}</th>`).join('')}</tr></thead><tbody>` +
+    R.map(({ s, g }) => g.error ? `<tr><td class="l nm">${dlab(s)}</td><td colspan="10" class="l" style="color:var(--dim)">${g.error}</td></tr>` :
+      `<tr><td class="l nm">${dlab(s)}${g.n < 10 ? '<span class="tag">rough read</span>' : ''}</td><td>${g.n}</td><td>${g.velo.toFixed(1)}</td><td>${g.ivb.toFixed(1)}</td><td>${g.havaa == null ? '–' : sg(g.havaa, 2) + '°'}</td><td>${g.stuff.toFixed(1)}</td>
+        <td>${g.hpts == null ? '–' : `<span class="${g.hpts >= 0 ? 'up' : 'dn'}">${sg(g.hpts)}</span>`}</td><td><span class="${g.apts >= 0 ? 'up' : 'dn'}">${sg(g.apts)}</span></td>
+        ${g.fdi == null ? '<td colspan="2" style="color:var(--dim)">no approach angle in file</td>' : `<td class="fdi" style="background:${heatCol(q(g.fdi))}">${g.fdi.toFixed(1)}</td><td>${ord(eq(g.fdi))}</td>`}
+        <td><button class="xbtn" data-del="${esc(s.date)}" aria-label="Remove session ${dlab(s)}">×</button></td></tr>`).join('') + `</tbody></table></div>
+    <p class="mono" style="font-size:11px;color:var(--faint);margin:12px 0 0;line-height:1.6">Pens are usually thrown below game speed and are graded here against big-league game fastballs, so read the rank as a reference point and the pen-to-pen change as the measuring stick. With no hitter in the box, Stuff+ averages the same-side and opposite-side matchups. Under 10 four-seamers is a rough read.</p></div>`;
+  $('#penout').innerHTML = h;
+  $('#pensel').onchange = e => { penSel = e.target.value; drawPen(); };
+  const setv = () => { const ft = parseFloat($('#hft').value), inch = parseFloat($('#hin').value), arm = parseFloat($('#arm').value);
+    PEN.set[penSel] = { height: ft >= 4 && ft <= 7.5 ? ft + (inch >= 0 && inch < 12 ? inch / 12 : 0) : null, arm: arm >= -20 && arm <= 80 ? arm : null }; savePen(); drawPen(); };
+  ['#hft', '#hin', '#arm'].forEach(id => $(id).onchange = setv);
+  $('#penclear').onclick = () => { PEN.sessions = PEN.sessions.filter(s => s.pitcher !== penSel); delete PEN.set[penSel]; savePen(); drawPen(); };
+  $('#ptbl').onclick = e => { const d = e.target.dataset && e.target.dataset.del; if (d == null) return; PEN.sessions = PEN.sessions.filter(s => !(s.pitcher === penSel && s.date === d)); savePen(); drawPen(); };
+}
+
+// ---------- scatter ----------
+const M = { arm: ['Arm angle (°)', f1], ivb: ['Ride / IVB (in)', f1], havaa: ['HAVAA (° flatter)', f2], stuff: ['Stuff+', f1], fdi: ['FDI', f1], velo: ['Velocity (mph)', f1],
+  ext: ['Extension (ft)', f2], relz: ['Release height (ft)', f2], whiff: ['Whiff%', pc], kpct: ['K%', pc], xwoba: ['xwOBA', x3], up: ['Share up in zone', pc],
+  usage: ['Four-seam usage', pc], fip: ['FIP', f2], era: ['ERA', f2], d: ['FDI change', f1] };
+const PRE = [['Ride vs arm slot', 'arm', 'ivb'], ['Flatness vs whiffs', 'havaa', 'whiff'], ['FDI vs whiffs', 'fdi', 'whiff'], ['Stuff+ vs FDI', 'stuff', 'fdi'], ['Velocity vs FDI', 'velo', 'fdi']];
+let ax = 'arm', ay = 'ivb';
+const opts = Object.entries(M).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('');
+$('#sx').innerHTML = opts; $('#sy').innerHTML = opts;
+$('#presets').innerHTML = PRE.map((p, i) => `<button class="chip" data-i="${i}">${p[0]}</button>`).join('');
+$('#presets').onclick = e => { const i = e.target.dataset.i; if (i == null) return; [, ax, ay] = PRE[i]; drawScatter(); };
+$('#sx').onchange = e => { ax = e.target.value; drawScatter(); }; $('#sy').onchange = e => { ay = e.target.value; drawScatter(); };
+function ticks(lo, hi, n = 6) { const st = Math.pow(10, Math.floor(Math.log10((hi - lo) / n))), e = (hi - lo) / n / st, s = st * (e >= 5 ? 10 : e >= 2 ? 5 : e >= 1 ? 2 : 1), o = [];
+  for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) o.push(+v.toFixed(6)); return o; }
+function drawScatter() {
+  $('#sx').value = ax; $('#sy').value = ay;
+  document.querySelectorAll('#presets .chip').forEach((c, i) => c.setAttribute('aria-pressed', PRE[i][1] === ax && PRE[i][2] === ay));
+  const pts = P.filter(p => p[ax] != null && p[ay] != null), W = 1100, H = 520, m = { l: 64, r: 20, t: 16, b: 46 };
+  const ext = k => { const v = pts.map(p => p[k]), a = Math.min(...v), b = Math.max(...v), pad = (b - a) * .05 || 1; return [a - pad, b + pad]; };
+  const [x0, x1] = ext(ax), [y0, y1] = ext(ay), X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  const tf = k => v => (k === 'whiff' || k === 'kpct' || k === 'up' || k === 'usage') ? (v * 100).toFixed(0) + '%' : k === 'xwoba' ? x3(v) : String(v);
+  let h = ticks(x0, x1, 8).map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="#1E2836"/><text class="axl" x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${tf(ax)(v)}</text>`).join('') +
+    ticks(y0, y1).map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1E2836"/><text class="axl" x="${m.l - 8}" y="${Y(v) + 3}" text-anchor="end">${tf(ay)(v)}</text>`).join('') +
+    `<text class="axt" x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle">${M[ax][0]}</text><text class="axt" transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle">${M[ay][0]}</text>`;
+  // least-squares line + r
+  const n = pts.length, mxv = pts.reduce((s, p) => s + p[ax], 0) / n, myv = pts.reduce((s, p) => s + p[ay], 0) / n;
+  let sxy = 0, sxx = 0, syy = 0; pts.forEach(p => { sxy += (p[ax] - mxv) * (p[ay] - myv); sxx += (p[ax] - mxv) ** 2; syy += (p[ay] - myv) ** 2; });
+  const b = sxy / sxx, a = myv - b * mxv, r = sxy / Math.sqrt(sxx * syy);
+  const cl = v => Math.max(y0, Math.min(y1, v));
+  h += `<line x1="${X(x0)}" y1="${Y(cl(a + b * x0))}" x2="${X(x1)}" y2="${Y(cl(a + b * x1))}" stroke="#E3B341" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`;
+  h += pts.map(p => p.id === st.sel ? '' : `<circle data-id="${p.id}" cx="${X(p[ax]).toFixed(1)}" cy="${Y(p[ay]).toFixed(1)}" r="5" fill="${heatCol(PCT.fdi(p.fdi))}" stroke="#080B10" stroke-width="1"/>`).join('');
+  const s = byId[st.sel]; if (s[ax] != null && s[ay] != null) { const cx = X(s[ax]), cy = Y(s[ay]), right = cx < W - 180;
+    h += `<circle data-id="${s.id}" cx="${cx}" cy="${cy}" r="8" fill="${heatCol(PCT.fdi(s.fdi))}" stroke="#fff" stroke-width="2"/>
+      <text x="${cx + (right ? 13 : -13)}" y="${cy + 4}" text-anchor="${right ? 'start' : 'end'}" fill="#fff" font-family="Space Grotesk" font-weight="700" font-size="14" paint-order="stroke" stroke="#080B10" stroke-width="4">${esc(s.name)}</text>`; }
+  $('#sc').innerHTML = h;
+  $('#sckey').innerHTML = `<span><i style="width:60px;height:8px;border-radius:4px;background:linear-gradient(90deg,${heatCol(0)},${heatCol(.5)},${heatCol(1)})"></i>FDI, low to high</span>
+    <span><i style="width:18px;height:0;border-top:2px dashed var(--gold)"></i>best-fit line · r = ${r.toFixed(2).replace('-', '−')} · n = ${n}</span>` +
+    (ax === 'arm' && ay === 'ivb' ? `<span>Dots above the line get more ride than their slot predicts. That gap is the Arm-Angle Ride input.</span>` : '');
+}
+const tip = $('#tip');
+$('#sc').onmousemove = e => { const id = e.target.dataset && e.target.dataset.id; if (!id) { tip.style.display = 'none'; return; } const p = byId[id];
+  tip.innerHTML = `<b>${esc(p.name)} · ${p.team}</b>FDI ${p.fdi.toFixed(1)} · ${ord(p.rank)}<br>${M[ax][0]}: ${M[ax][1](p[ax])}<br>${M[ay][0]}: ${M[ay][1](p[ay])}`;
+  tip.style.display = 'block'; const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; };
+$('#sc').onmouseleave = () => tip.style.display = 'none';
+$('#sc').onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id) pick(+id, true); };
+
+// ---------- definitions ----------
+$('#defs').innerHTML = `
+<p>The ${D.season} board covers ${D.start} through ${D.end} and scores ${P.length} pitchers (${D.pool.sp} starters, ${D.pool.rp} relievers), each with 200 or more four-seamers. A pitcher counts as a starter if he started at least half his games. ERA, FIP and K-BB% cover everything he threw, not just the fastball.</p>
+<p><b>No Brand Stuff+</b> is a gradient-boosted model trained on every tracked regular-season pitch of the season (${D.pitches.toLocaleString()} thrown in ${D.season}). It predicts count-neutral run value from velocity, movement, spin, spin axis, seam effects, extension, release point, arm angle and handedness. It does not see location or results. 100 is league average; 10 points is one standard deviation across pitchers.</p>
+<p><b>HAVAA.</b> For each four-seamer we compute the vertical approach angle at the front of the plate, then subtract the league-average angle for four-seamers crossing at the same height (tenth-of-a-foot bins). A pitcher’s HAVAA is the average of those gaps, in degrees; positive is flatter. The table shows it standardized across the ${P.length} qualified pitchers, each weighted equally (one standard deviation is ${D.pool.havaa_sd.toFixed(2)}°).</p>
+<p><b>Arm-Angle Ride.</b> Expected ride comes from a straight-line fit of average induced vertical break on average arm angle across the qualified pitchers (${D.pool.a.toFixed(2)} in. + ${D.pool.b.toFixed(3)} in. per degree). The gap between actual and expected ride is divided by the standard deviation of ride in the pool (${D.pool.ivb_sd.toFixed(2)} in.).</p>
+<p><b>Results.</b> Whiff% is misses per swing at four-seamers. K% and xwOBA count plate appearances that ended on a four-seamer. FIP uses a constant that sets league FIP equal to league ERA for the season.</p>
+<p><b>Year to year.</b> ${S.fdi.n} pitchers qualified in both seasons; ${D.nprev} qualified in ${D.prev}. Each season is scored against its own pool with its own Stuff+ fit. Correlations are Pearson with 95% Fisher intervals. They show how the score lines up with next-season results; they do not prove that the weights are the best possible ones.</p>
+<p><b>Bullpen files.</b> The pen grader runs the same fastball Stuff+ trees in your browser on the file's four-seamers (pitches tagged Fastball or Four-Seam), then applies the same approach-angle table, ride line and pool spreads as the board. A TrackMan file has no arm angle, so it is estimated from release height, release side, extension and, if you enter it, the pitcher's height (typical miss about ${D.G.armfit.h.sd.toFixed(0)}° with height, ${D.G.armfit.noh.sd.toFixed(0)}° without). Checked against the season model on full big-league seasons written out in TrackMan format, the browser grade lands within about one point.</p>
+<p><b>How to get more deceptive.</b> The point values in those notes come from a straight-line fit of HAVAA on release height, extension, velocity and ride across the qualified pool, plus the ride line above. They describe how these traits go together across pitchers; one pitcher changing one of them may not get the full amount.</p>
+<p>Color is only used for FDI and FDI change, running from blue through neutral at the middle of the pool to red at the top.</p>`;
+$('#foot').innerHTML = `No Brand Baseball Analytics · Fastball Deceptiveness Index, ${D.season} regular season · built ${D.built}.<br>
+  Index design and weights by Trafton O’Brien. Stuff+ model, approach-angle and arm-angle calculations by No Brand from pitch-by-pitch tracking data.`;
+
+$('#psel').value = st.sel; drawBoard(); drawClients(); drawProfile(); drawPen(); drawScatter();
+</script>
+</body>
+</html>
