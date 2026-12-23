@@ -60,6 +60,44 @@ function nbDate(s) {
   return null;
 }
 
+// ---- TrackMan session report (PDF). lines = text lines of the report, top to bottom; meta = {name, date} if found ----
+function nbSessionsFromReport(lines, fileName, meta) {
+  meta = meta || {};
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const ftin = t => { const m = String(t).match(/^(-?)(\d+)'(?:(\d+(?:\.\d+)?)")?$/); return m ? (m[1] ? -1 : 1) * (+m[2] + (m[3] ? +m[3] / 12 : 0)) : null; };
+  const FI = `-?\\d+'(?:\\d+(?:\\.\\d+)?")?`;
+  const rowRe = new RegExp(`^#(\\d+)\\s+([\\d.]+)\\s+(\\d+)\\s+(\\d{1,2}):(\\d{2})\\s+(-?[\\d.]+)\\s+(-?[\\d.]+)\\s+(${FI})\\s+(${FI})\\s+(${FI})`);
+  const typeRe = /^([A-Za-z][A-Za-z\- ]*?)\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s/;
+  const rows = [], types = []; let date = meta.date || null, name = meta.name || null;
+  for (const raw of lines) { const l = raw.replace(/\s+/g, ' ').trim(); let m;
+    if ((m = l.match(rowRe))) rows.push({ no: +m[1], velo: +m[2], spin: +m[3], axis: ((+m[4] % 12) * 30 + +m[5] * 0.5 + 180) % 360, ivb: +m[6], hb: +m[7], ext: ftin(m[8]), relz: ftin(m[9]), relx: ftin(m[10]) });
+    else if ((m = l.match(typeRe))) types.push({ name: m[1].trim(), q: +m[2], v0: +m[3], v1: +m[4], s0: +m[6], s1: +m[7] });
+    if (!date && (m = l.match(/(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{4})/i))) {
+      date = `${m[3]}-${String(MON[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      if (!name) { const n = l.slice(0, m.index).replace(/\b(Pitching practice|Batting practice|Bullpen|Practice|Scrimmage|Live|Game)\b.*$/i, '').trim(); if (n) name = n; } }
+  }
+  if (!rows.length) return { sessions: [], error: 'No pitch table was found in this PDF. It needs the TrackMan session report with the "Pitches in session" page.' };
+  // The report marks pitch type with a colored dot only. Recover it from the "Stats by pitch type" table:
+  // each type's count, velocity range and spin range.
+  const tot = types.reduce((a, t) => a + t.q, 0);
+  if (!types.length || tot !== rows.length) return { sessions: [], error: 'The pitch-type table on page 1 could not be matched to the pitches on page 2, so the fastballs cannot be picked out.' };
+  const fits = (r, t) => r.velo >= t.v0 - 0.06 && r.velo <= t.v1 + 0.06 && r.spin >= t.s0 - 1.01 && r.spin <= t.s1 + 1.01;
+  const left = types.map(t => t.q), pick = new Array(rows.length).fill(-1); let sol = null, nsol = 0;
+  const order = rows.map((r, i) => i).sort((a, b) => types.filter(t => fits(rows[a], t)).length - types.filter(t => fits(rows[b], t)).length);
+  (function go(k) { if (nsol > 1) return; if (k === order.length) { nsol++; if (!sol) sol = pick.slice(); return; }
+    const i = order[k]; for (let t = 0; t < types.length; t++) if (left[t] && fits(rows[i], types[t])) { left[t]--; pick[i] = t; go(k + 1); left[t]++; pick[i] = -1; } })(0);
+  if (!sol) return { sessions: [], error: 'The pitch types in this report could not be worked out from its tables.' };
+  const key = n => NB_PT[n.toLowerCase().replace(/[^a-z0-9]/g, '')] || null;
+  const fb = rows.map((r, i) => ({ r, t: key(types[sol[i]].name) })).filter(o => o.t);
+  const cnt = t => fb.filter(o => o.t === t).length;
+  const lhp = rows.reduce((a, r) => a + (r.relx || 0), 0) < 0, sg = lhp ? -1 : 1;
+  const feat = o => [o.r.velo, o.r.ivb, o.r.hb * sg, o.r.spin, o.r.axis, o.r.ext, o.r.relz, o.r.relx == null ? null : o.r.relx * sg, null, null].map(x => x == null ? null : +x.toFixed(3));
+  const prim = cnt('FF') || cnt('SI') ? (cnt('FF') >= cnt('SI') ? 'FF' : 'SI') : 'FC';
+  const Pm = fb.filter(o => o.t === prim).map(feat), mean = i => Pm.reduce((a, f) => a + f[i], 0) / (Pm.length || 1);
+  return { error: null, sessions: [{ pitcher: name || 'Unknown pitcher', date: date || '', file: fileName || '', lhp, total: rows.length, prim, src: 'report',
+    typed: nsol > 1 ? 'ambiguous' : 'ok', fb: [mean(0), mean(1), mean(2)].map(x => +x.toFixed(3)), ff: fb.filter(o => o.t === 'FF').map(feat) }] };
+}
+
 function nbPredict(G, x) { let s = 0;
   for (const T of G.trees) { let i = 0; if (!T.f.length) { s += T.v[0]; continue; }
     while (i >= 0) i = x[T.f[i]] <= T.t[i] ? T.l[i] : T.r[i];
@@ -95,13 +133,15 @@ function nbGrade(G, s, set) {
   const stuff = 100 + 10 * (G.mu - tot / ok.length) / G.sd;
   // HAVAA: approach angle against the league average at the same height
   const hv = ok.filter(f => f[8] != null && f[9] != null).map(f => f[8] - G.vaa[Math.max(0.8, Math.min(4.6, f[9])).toFixed(1)]);
-  const havaa = hv.length ? hv.reduce((a, b) => a + b, 0) / hv.length : null;
+  let havaa = hv.length ? hv.reduce((a, b) => a + b, 0) / hv.length : null, havaaSrc = 'measured';
+  // no approach angle in the file (session report PDF): work it out from release height, extension, velocity and ride
+  if (havaa == null && G.hfit) { const c = G.hfit; havaa = c[0] + c[1] * m.relz + c[2] * ext + c[3] * m.velo + c[4] * m.ivb; havaaSrc = 'estimated'; }
   const hz = havaa == null ? null : (havaa - G.hv_mu) / G.hv_sd;
   const ivbExp = G.ivb_a + G.ivb_b * arm, az = (m.ivb - ivbExp) / G.ivb_sd;
   const fdi = hz == null ? null : stuff * (1 + 0.15 * hz + 0.10 * az);
   const up = ok.filter(f => f[9] != null);
-  return { n: ok.length, total: s.total, ...m, arm, armSrc, armSd, stuff, havaa, hz, az, ivbExp, ride: m.ivb - ivbExp, fdi,
+  return { n: ok.length, total: s.total, ...m, arm, armSrc, armSd, stuff, havaa, havaaSrc, hz, az, ivbExp, ride: m.ivb - ivbExp, fdi,
     hpts: hz == null ? null : stuff * 0.15 * hz, apts: stuff * 0.10 * az, up: up.length ? up.filter(f => f[9] >= 2.9).length / up.length : null,
     armSwing: armSd ? stuff * 0.10 * (G.ivb_b * armSd / G.ivb_sd) : 0 };
 }
-if (typeof module !== 'undefined') module.exports = { nbParseCsv, nbSessions, nbGrade, nbPredict };
+if (typeof module !== 'undefined') module.exports = { nbParseCsv, nbSessions, nbSessionsFromReport, nbGrade, nbPredict };

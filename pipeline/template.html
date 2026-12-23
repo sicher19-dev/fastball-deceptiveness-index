@@ -252,12 +252,12 @@ footer{margin-top:40px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;co
 
 <section id="pen">
   <h2>Grade a bullpen</h2>
-  <p class="sdesc">Upload the TrackMan pitch file (CSV) from a pen. The page finds the four-seamers, grades them with the same model as the
+  <p class="sdesc">Upload a TrackMan session report (PDF) or pitch file (CSV) from a pen. The page finds the four-seamers, grades them with the same model as the
     board above, and keeps every session so you can watch the number move through the offseason.</p>
   <div class="drop" id="drop">
     <button class="btn pri" id="upbtn" type="button">Upload TrackMan file</button>
-    <input type="file" id="file" accept=".csv,text/csv" multiple hidden>
-    <p>Or drop one or more CSV files here. Files are read in this browser and saved on this device only. Nothing is sent anywhere.</p>
+    <input type="file" id="file" accept=".csv,text/csv,.pdf,application/pdf" multiple hidden>
+    <p>Or drop one or more PDF or CSV files here. Files are read in this browser and saved on this device only. Nothing is sent anywhere.</p>
     <div class="err" id="perr" role="alert"></div>
   </div>
   <div id="penout"></div>
@@ -339,7 +339,7 @@ function advice(m, pen) {
   tips.sort((a, b) => b[0] - a[0]);
   return `<div class="adv"><h4>How to get more deceptive</h4>
     ${good.length ? `<p class="ok">Already working: ${good.join(', ')}.</p>` : ''}
-    <ul>${tips.slice(0, 3).map(t => `<li>${t[1]}</li>`).join('')}</ul>
+    ${tips.length ? `<ul>${tips.slice(0, 3).map(t => `<li>${t[1]}</li>`).join('')}</ul>` : `<p class="ok">No leak in the two deception inputs. What is left is the base grade: Stuff+, and velocity most of all.</p>`}
     <div class="fine">Point values come from how these traits relate across ${P.length} big-league four-seamers. They show where the score is leaking, not a training plan.</div></div>`;
 }
 function pctile(key, inv) {
@@ -541,8 +541,32 @@ function nbAddText(text, name) {
   for (const s of ff) { PEN.sessions = PEN.sessions.filter(o => !(o.pitcher === s.pitcher && o.date === s.date)); PEN.sessions.push(s); penSel = s.pitcher; }
   return null;
 }
+function addSessions(res, name) {
+  if (res.error) return `${name}: ${res.error}`;
+  const ff = res.sessions.filter(s => s.ff.length);
+  if (!ff.length) return `${name}: no four-seam fastballs are tagged in this file.`;
+  for (const s of ff) { PEN.sessions = PEN.sessions.filter(o => !(o.pitcher === s.pitcher && o.date === s.date)); PEN.sessions.push(s); penSel = s.pitcher; }
+  return null;
+}
+let pdfReady = null;
+const loadPdf = () => pdfReady || (pdfReady = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/pdf.min.js';
+  s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; ok(); }; s.onerror = () => { pdfReady = null; no(new Error('load')); }; document.head.appendChild(s); }));
+async function nbAddPdf(buf, name) {
+  try { await loadPdf(); } catch (e) { return `${name}: the PDF reader could not load. Check the connection and try again.`; }
+  let doc; try { doc = await pdfjsLib.getDocument({ data: buf }).promise; } catch (e) { return `${name}: this PDF could not be opened.`; }
+  const lines = [], meta = {};
+  for (let n = 1; n <= doc.numPages; n++) { const items = (await (await doc.getPage(n)).getTextContent()).items.filter(i => i.str && i.str.trim());
+    if (n === 1) { const di = items.findIndex(i => /^\d{1,2} [A-Za-z]{3,9} \d{4}$/.test(i.str.trim()));
+      if (di > 0) { let k = di - 1; if (/practice|bullpen|game|scrimmage|live/i.test(items[k].str) && k > 0) k--; meta.name = items[k].str.trim(); } }
+    const rows = [];
+    for (const it of items) { const y = it.transform[5]; let r = rows.find(o => Math.abs(o.y - y) < 3); if (!r) rows.push(r = { y, it: [] }); r.it.push(it); }
+    rows.sort((a, b) => b.y - a.y).forEach(r => lines.push(r.it.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str.trim()).join(' ')));
+  }
+  return addSessions(nbSessionsFromReport(lines, name, meta), name);
+}
 async function addFiles(files) { const errs = [];
-  for (const f of files) { const e = nbAddText(await f.text(), f.name); if (e) errs.push(e); }
+  for (const f of files) { const pdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+    const e = pdf ? await nbAddPdf(await f.arrayBuffer(), f.name) : nbAddText(await f.text(), f.name); if (e) errs.push(e); }
   $('#perr').textContent = errs.join(' '); savePen(); drawPen(); }
 $('#upbtn').onclick = () => $('#file').click();
 $('#file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
@@ -575,8 +599,9 @@ function drawPen() {
       <div><div class="eyebrow">HAVAA</div><div class="v ${g.hpts >= 0 ? 'up' : 'dn'}">${sg(g.hpts)}</div></div>
       <div><div class="eyebrow">Arm-angle ride</div><div class="v ${g.apts >= 0 ? 'up' : 'dn'}">${sg(g.apts)}</div></div></div>
     <p class="read">On the ${D.season} big-league board a ${g.fdi.toFixed(1)} would rank <b>${ord(eq(g.fdi))} of ${P.length}</b>.${game ? ` In ${D.season} games his four-seamer scored <b>${game.fdi.toFixed(1)}</b>.` : ''}
-      It comes in <b>${Math.abs(g.havaa).toFixed(2)}° ${g.havaa >= 0 ? 'flatter' : 'steeper'}</b> than big-league four-seamers at the same height, and gets ${Math.abs(g.ride).toFixed(1)} in. ${g.ride >= 0 ? 'more' : 'less'} ride than a ${g.arm.toFixed(0)}° slot predicts.
-      ${g.armSrc === 'estimated' ? `The file has no arm angle, so ${g.arm.toFixed(0)}° is estimated from the release point${set.height != null ? ' and height' : ''}. It can be off by about ${g.armSd.toFixed(0)}°, which moves the score roughly ±${g.armSwing.toFixed(0)} points. Enter ${set.height == null ? 'his height, or ' : ''}a measured arm angle to tighten it.` : `Arm angle entered: ${g.arm.toFixed(0)}°.`}</p>
+      It comes in <b>${Math.abs(g.havaa).toFixed(2)}° ${g.havaa >= 0 ? 'flatter' : 'steeper'}</b> than big-league four-seamers at the same height${g.havaaSrc === 'estimated' ? ' (the report has no approach angle, so this is worked out from release height, extension, velocity and ride)' : ''}, and gets ${Math.abs(g.ride).toFixed(1)} in. ${g.ride >= 0 ? 'more' : 'less'} ride than a ${g.arm.toFixed(0)}° slot predicts.
+      ${g.armSrc === 'estimated' ? `The file has no arm angle, so ${g.arm.toFixed(0)}° is estimated from the release point${set.height != null ? ' and height' : ''}. It can be off by about ${g.armSd.toFixed(0)}°, which moves the score roughly ±${g.armSwing.toFixed(0)} points. Enter ${set.height == null ? 'his height, or ' : ''}a measured arm angle to tighten it.` : `Arm angle entered: ${g.arm.toFixed(0)}°.`}
+      ${pctOf('velo', g.velo) < .03 ? `<b>Read this one loosely:</b> at ${g.velo.toFixed(1)} mph it is slower than nearly every big-league four-seamer the Stuff+ model learned from, so the model is guessing outside what it has seen. The pen-to-pen change is still a fair comparison.` : ''}</p>
     ${advice({ stuff: g.stuff, hz: g.hz, az: g.az, havaa: g.havaa, ride: g.ride, velo: g.velo, ivb: g.ivb, ivb_exp: g.ivbExp, hb: g.hb, ext: g.ext, relz: g.relz, arm: g.arm, up: g.up }, true)}`;
   }
   if (ok.length > 1) { const W = 1100, H = 230, m = { l: 50, r: 30, t: 30, b: 40 }, v = ok.map(r => r.g.fdi).concat(game ? [game.fdi] : []);
@@ -656,6 +681,7 @@ $('#defs').innerHTML = `
 <p><b>Results.</b> Whiff% is misses per swing at four-seamers. K% and xwOBA count plate appearances that ended on a four-seamer. FIP uses a constant that sets league FIP equal to league ERA for the season.</p>
 <p><b>Year to year.</b> ${S.fdi.n} pitchers qualified in both seasons; ${D.nprev} qualified in ${D.prev}. Each season is scored against its own pool with its own Stuff+ fit. Correlations are Pearson with 95% Fisher intervals. They show how the score lines up with next-season results; they do not prove that the weights are the best possible ones.</p>
 <p><b>Bullpen files.</b> The pen grader runs the same fastball Stuff+ trees in your browser on the file's four-seamers (pitches tagged Fastball or Four-Seam), then applies the same approach-angle table, ride line and pool spreads as the board. A TrackMan file has no arm angle, so it is estimated from release height, release side, extension and, if you enter it, the pitcher's height (typical miss about ${D.G.armfit.h.sd.toFixed(0)}° with height, ${D.G.armfit.noh.sd.toFixed(0)}° without). Checked against the season model on full big-league seasons written out in TrackMan format, the browser grade lands within about one point.</p>
+<p><b>Session report PDFs.</b> The report lists every pitch but marks pitch type only with a colored dot, so the page works out which pitches are four-seamers from the report's own per-type counts, velocity ranges and spin ranges. It has no approach angle or pitch height either, so HAVAA is computed from release height, extension, velocity and ride, which explain nearly all of it across the big-league pool. The pitch file (CSV) is the more exact input when you have it.</p>
 <p><b>How to get more deceptive.</b> The point values in those notes come from a straight-line fit of HAVAA on release height, extension, velocity and ride across the qualified pool, plus the ride line above. They describe how these traits go together across pitchers; one pitcher changing one of them may not get the full amount.</p>
 <p>Color is only used for FDI and FDI change, running from blue through neutral at the middle of the pool to red at the top.</p>`;
 $('#foot').innerHTML = `No Brand Baseball Analytics · Fastball Deceptiveness Index, ${D.season} regular season · built ${D.built}.<br>

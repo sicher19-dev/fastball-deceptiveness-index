@@ -60,6 +60,7 @@ res = a.havaa.values - X @ cf
 print("havaa ~ relz, ext, velo, ivb:", np.round(cf, 4), "R2", round(1 - res.var() / a.havaa.var(), 3))
 
 G = json.load(open(f"grader_{Y}.json")); G["armfit"] = json.load(open("armfit.json"))
+G["hfit"] = [round(float(v), 5) for v in cf]
 bfit, afit = np.polyfit(a.arm, a.ivb, 1)
 today = dt.date.today()
 data = dict(
