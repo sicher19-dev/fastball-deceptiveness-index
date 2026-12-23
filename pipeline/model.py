@@ -1,7 +1,7 @@
 """season_<year>.parquet -> ff_<year>.parquet (one row per qualified four-seamer) + detail_<year>.json
 
 No Brand Stuff+ follows the lever-card recipe exactly (same features, target, params, scale).
-FDI = Stuff+ x (1 + 0.15 x HAVAA z + 0.10 x arm-angle IVB z), after Trafton O'Brien's design.
+FDI = Stuff+ x (1 + 0.15 x HAVAA z + 0.10 x arm-angle IVB z).
 """
 import sys, json, urllib.request
 import numpy as np, pandas as pd, lightgbm as lgb

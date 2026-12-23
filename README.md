@@ -2,8 +2,7 @@
 
 `index.html` is the finished single-file page (all data baked in, no runtime API calls).
 
-FDI = No Brand Stuff+ × (1 + 0.15 × HAVAA z + 0.10 × arm-angle ride z). Index design and weights are
-Trafton O'Brien's (https://www.traftonobrien.com/projects/fastball-deceptiveness-index); the inputs here are ours.
+FDI = No Brand Stuff+ × (1 + 0.15 × HAVAA z + 0.10 × arm-angle ride z).
 
 ## Rebuild
 
